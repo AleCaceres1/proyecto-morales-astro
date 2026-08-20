@@ -6,11 +6,12 @@
     "node": "24.18.0"
   },
   "scripts": {
-  "dev": "astro dev",
-  "build": "npx astro build",
-  "preview": "astro preview"
-},
+    "dev": "astro dev",
+    "build": "npx astro build",
+    "preview": "astro preview"
+  },
   "dependencies": {
+    "@astrojs/sitemap": "^3.7.3",
     "astro": "^7.0.6"
   }
 }

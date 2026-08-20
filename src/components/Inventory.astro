@@ -1,0 +1,1576 @@
+---
+interface Props {
+  lang: 'en' | 'es';
+}
+
+const { lang = 'en' } = Astro.props;
+
+const STRAPI_URL = import.meta.env.PUBLIC_STRAPI_URL;
+
+if (!STRAPI_URL) {
+  throw new Error('STRAPI_URL is not configured');
+}
+
+/* =========================================================
+   OBTENER INVENTARIO DESDE STRAPI
+========================================================= */
+
+const response = await fetch(
+  `${STRAPI_URL}/api/inventories?populate=photos`
+);
+
+if (!response.ok) {
+  throw new Error(
+    `Error fetching inventory from Strapi: ${response.status}`
+  );
+}
+
+const inventoryResponse = await response.json();
+const inventory = inventoryResponse.data ?? [];
+
+/* =========================================================
+   TEXTOS EN / ES
+========================================================= */
+
+const texts = {
+  en: {
+    title: 'Vehicle Inventory',
+    intro:
+      'Explore our available vehicles and view detailed information, pricing, mileage and photos.',
+
+    details: 'View Details',
+    noPhoto: 'No photo available',
+    noVehicles: 'No vehicles available',
+    checkBack: 'Please check back soon.',
+
+    year: 'Year',
+    make: 'Make',
+    model: 'Model',
+    mileage: 'Mileage',
+    miles: 'miles',
+    stock: 'Stock',
+    close: 'Close',
+    previousImage: 'Previous image',
+    nextImage: 'Next image'
+  },
+
+  es: {
+    title: 'Inventario de Vehículos',
+    intro:
+      'Explora nuestros vehículos disponibles y consulta información detallada, precio, millaje y fotografías.',
+
+    details: 'Ver detalles',
+    noPhoto: 'Foto no disponible',
+    noVehicles: 'No hay vehículos disponibles',
+    checkBack: 'Vuelve a consultar pronto.',
+
+    year: 'Año',
+    make: 'Marca',
+    model: 'Modelo',
+    mileage: 'Millaje',
+    miles: 'millas',
+    stock: 'Stock',
+    close: 'Cerrar',
+    previousImage: 'Imagen anterior',
+    nextImage: 'Imagen siguiente'
+  }
+};
+
+const t = texts[lang];
+
+/* =========================================================
+   PREPARAR DATOS PARA JAVASCRIPT DEL MODAL
+========================================================= */
+
+const inventoryForClient = inventory.map((vehicle: any) => ({
+  Year: vehicle.Year ?? '',
+  Marca: vehicle.Marca ?? '',
+  Modelo: vehicle.Modelo ?? '',
+  Precio: vehicle.Precio ?? '',
+  Millaje: vehicle.Millaje ?? '',
+  VIN: vehicle.VIN ?? '',
+  Stock: vehicle.Stock ?? '',
+
+  photos: (vehicle.photos ?? [])
+    .map((photo: any) => {
+      if (!photo?.url) return '';
+
+      return photo.url.startsWith('http')
+        ? photo.url
+        : `${STRAPI_URL}${photo.url}`;
+    })
+    .filter(Boolean)
+}));
+
+const inventoryJson = JSON.stringify(inventoryForClient);
+---
+
+<main class="inventory-page">
+
+  <!-- =====================================================
+       HERO
+  ====================================================== -->
+
+  <section class="inventory-hero">
+
+    <div class="container">
+
+      <p class="eyebrow">
+        Morales Auto Brokers
+      </p>
+
+      <h1>
+        {t.title}
+      </h1>
+
+      <p class="intro">
+        {t.intro}
+      </p>
+
+    </div>
+
+  </section>
+
+
+  <!-- =====================================================
+       INVENTORY CARDS
+  ====================================================== -->
+
+  <section class="inventory-section">
+
+    <div class="container">
+
+      {
+        inventory.length > 0 ? (
+
+          <div class="inventory-grid">
+
+            {
+              inventory.map((vehicle: any, index: number) => {
+
+                const photos = vehicle.photos ?? [];
+
+                const mainPhoto =
+                  photos.length > 0
+                    ? photos[0]
+                    : null;
+
+                const imageUrl =
+                  mainPhoto?.url
+                    ? mainPhoto.url.startsWith('http')
+                      ? mainPhoto.url
+                      : `${STRAPI_URL}${mainPhoto.url}`
+                    : null;
+
+                return (
+
+                  <article class="vehicle-card">
+
+                    <!-- IMAGEN -->
+
+                    <div class="vehicle-image">
+
+                      {
+                        imageUrl ? (
+
+                          <img
+                            src={imageUrl}
+                            alt={`${vehicle.Year} ${vehicle.Marca} ${vehicle.Modelo}`}
+                            loading="lazy"
+                          />
+
+                        ) : (
+
+                          <div class="image-placeholder">
+                            {t.noPhoto}
+                          </div>
+
+                        )
+                      }
+
+                    </div>
+
+
+                    <!-- INFORMACIÓN -->
+
+                    <div class="vehicle-content">
+
+                      <h2>
+                        {vehicle.Year} {vehicle.Marca} {vehicle.Modelo}
+                      </h2>
+
+                      <div class="vehicle-info">
+
+                        <span class="vehicle-price">
+                          {vehicle.Precio}
+                        </span>
+
+                        <span class="vehicle-mileage">
+                          {vehicle.Millaje} {t.miles}
+                        </span>
+
+                      </div>
+
+
+                      <!-- BOTÓN MODAL -->
+
+                      <button
+                        class="details-button"
+                        type="button"
+                        data-vehicle-index={index}
+                      >
+                        {t.details}
+                      </button>
+
+                    </div>
+
+                  </article>
+
+                );
+              })
+            }
+
+          </div>
+
+        ) : (
+
+          <div class="empty-inventory">
+
+            <h2>
+              {t.noVehicles}
+            </h2>
+
+            <p>
+              {t.checkBack}
+            </p>
+
+          </div>
+
+        )
+      }
+
+    </div>
+
+  </section>
+
+
+  <!-- =====================================================
+       MODAL
+  ====================================================== -->
+
+  <div
+    id="vehicle-modal"
+    class="vehicle-modal"
+    aria-hidden="true"
+  >
+
+    <!-- FONDO DEL MODAL -->
+
+    <div class="vehicle-modal-backdrop"></div>
+
+
+    <!-- CONTENIDO -->
+
+    <div
+      class="vehicle-modal-content"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="vehicle-modal-title"
+    >
+
+      <!-- CERRAR -->
+
+      <button
+        id="vehicle-modal-close"
+        class="vehicle-modal-close"
+        type="button"
+        aria-label={t.close}
+      >
+        ×
+      </button>
+
+
+      <div class="vehicle-modal-grid">
+
+        <!-- ===============================================
+             CARRUSEL
+        ================================================ -->
+
+        <div class="vehicle-gallery">
+
+          <div class="vehicle-gallery-main">
+
+            <button
+              id="gallery-prev"
+              class="gallery-arrow gallery-arrow-left"
+              type="button"
+              aria-label={t.previousImage}
+            >
+              ‹
+            </button>
+
+
+            <img
+              id="vehicle-modal-image"
+              src=""
+              alt=""
+            />
+
+
+            <div
+              id="vehicle-modal-no-image"
+              class="modal-no-image"
+            >
+              {t.noPhoto}
+            </div>
+
+
+            <button
+              id="gallery-next"
+              class="gallery-arrow gallery-arrow-right"
+              type="button"
+              aria-label={t.nextImage}
+            >
+              ›
+            </button>
+
+          </div>
+
+
+          <!-- DOTS -->
+
+          <div
+            id="vehicle-gallery-dots"
+            class="vehicle-gallery-dots"
+          >
+          </div>
+
+        </div>
+
+
+        <!-- ===============================================
+             INFORMACIÓN DEL VEHÍCULO
+        ================================================ -->
+
+        <div class="vehicle-modal-details">
+
+          <h2 id="vehicle-modal-title"></h2>
+
+          <p
+            id="vehicle-modal-price"
+            class="vehicle-modal-price"
+          >
+          </p>
+
+
+          <div class="vehicle-detail-list">
+
+            <div class="vehicle-detail-row">
+              <span>{t.year}</span>
+              <strong id="vehicle-modal-year"></strong>
+            </div>
+
+
+            <div class="vehicle-detail-row">
+              <span>{t.make}</span>
+              <strong id="vehicle-modal-make"></strong>
+            </div>
+
+
+            <div class="vehicle-detail-row">
+              <span>{t.model}</span>
+              <strong id="vehicle-modal-model"></strong>
+            </div>
+
+
+            <div class="vehicle-detail-row">
+              <span>{t.mileage}</span>
+              <strong id="vehicle-modal-mileage"></strong>
+            </div>
+
+
+            <div class="vehicle-detail-row">
+              <span>VIN</span>
+              <strong id="vehicle-modal-vin"></strong>
+            </div>
+
+
+            <div class="vehicle-detail-row">
+              <span>{t.stock}</span>
+              <strong id="vehicle-modal-stock"></strong>
+            </div>
+
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+
+  </div>
+
+</main>
+
+
+<!-- ========================================================
+     INFORMACIÓN DEL INVENTARIO PARA JAVASCRIPT
+========================================================= -->
+
+<script
+  id="inventory-data"
+  type="application/json"
+  set:html={inventoryJson}
+>
+</script>
+
+
+<!-- ========================================================
+     JAVASCRIPT MODAL + CARRUSEL
+========================================================= -->
+
+<script>
+
+  const dataElement =
+    document.getElementById('inventory-data');
+
+  const vehicles =
+    dataElement?.textContent
+      ? JSON.parse(dataElement.textContent)
+      : [];
+
+
+  /* =======================================================
+     ELEMENTOS DEL MODAL
+  ======================================================= */
+
+  const modal =
+    document.getElementById('vehicle-modal');
+
+  const closeButton =
+    document.getElementById('vehicle-modal-close');
+
+  const modalTitle =
+    document.getElementById('vehicle-modal-title');
+
+  const modalPrice =
+    document.getElementById('vehicle-modal-price');
+
+  const modalYear =
+    document.getElementById('vehicle-modal-year');
+
+  const modalMake =
+    document.getElementById('vehicle-modal-make');
+
+  const modalModel =
+    document.getElementById('vehicle-modal-model');
+
+  const modalMileage =
+    document.getElementById('vehicle-modal-mileage');
+
+  const modalVin =
+    document.getElementById('vehicle-modal-vin');
+
+  const modalStock =
+    document.getElementById('vehicle-modal-stock');
+
+
+  /* =======================================================
+     ELEMENTOS DEL CARRUSEL
+  ======================================================= */
+
+  const modalImage =
+    document.getElementById('vehicle-modal-image');
+
+  const noImage =
+    document.getElementById('vehicle-modal-no-image');
+
+  const prevButton =
+    document.getElementById('gallery-prev');
+
+  const nextButton =
+    document.getElementById('gallery-next');
+
+  const dotsContainer =
+    document.getElementById('vehicle-gallery-dots');
+
+
+  /* =======================================================
+     ESTADO DEL CARRUSEL
+  ======================================================= */
+
+  let currentPhotos: string[] = [];
+  let currentPhotoIndex = 0;
+
+
+  /* =======================================================
+     ACTUALIZAR CARRUSEL
+  ======================================================= */
+
+  function updateGallery() {
+
+    if (!(modalImage instanceof HTMLImageElement)) {
+      return;
+    }
+
+
+    /* SIN FOTOS */
+
+    if (currentPhotos.length === 0) {
+
+      modalImage.style.display = 'none';
+
+      if (noImage) {
+        noImage.style.display = 'flex';
+      }
+
+      prevButton?.classList.add('hidden');
+      nextButton?.classList.add('hidden');
+
+      if (dotsContainer) {
+        dotsContainer.innerHTML = '';
+      }
+
+      return;
+    }
+
+
+    /* CON FOTOS */
+
+    modalImage.style.display = 'block';
+    modalImage.src = currentPhotos[currentPhotoIndex];
+
+    if (noImage) {
+      noImage.style.display = 'none';
+    }
+
+
+    /* MOSTRAR FLECHAS SOLO SI HAY MÁS DE UNA FOTO */
+
+    const showArrows =
+      currentPhotos.length > 1;
+
+    prevButton?.classList.toggle(
+      'hidden',
+      !showArrows
+    );
+
+    nextButton?.classList.toggle(
+      'hidden',
+      !showArrows
+    );
+
+
+    /* DOTS */
+
+    if (dotsContainer) {
+
+      dotsContainer.innerHTML = '';
+
+      currentPhotos.forEach(
+        (_photo, index) => {
+
+          const dot =
+            document.createElement('button');
+
+          dot.type = 'button';
+
+          dot.className = 'gallery-dot';
+
+          dot.setAttribute(
+            'aria-label',
+            `Image ${index + 1}`
+          );
+
+          if (index === currentPhotoIndex) {
+            dot.classList.add('active');
+          }
+
+          dot.addEventListener(
+            'click',
+            () => {
+
+              currentPhotoIndex = index;
+
+              updateGallery();
+
+            }
+          );
+
+          dotsContainer.appendChild(dot);
+
+        }
+      );
+
+    }
+
+  }
+
+
+  /* =======================================================
+     ABRIR MODAL
+  ======================================================= */
+
+  function openModal(vehicle: any) {
+
+    if (!modal) {
+      return;
+    }
+
+
+    /* TÍTULO */
+
+    if (modalTitle) {
+
+      modalTitle.textContent =
+        `${vehicle.Year} ${vehicle.Marca} ${vehicle.Modelo}`;
+
+    }
+
+
+    /* PRECIO */
+
+    if (modalPrice) {
+      modalPrice.textContent =
+        vehicle.Precio || '-';
+    }
+
+
+    /* DATOS */
+
+    if (modalYear) {
+      modalYear.textContent =
+        vehicle.Year || '-';
+    }
+
+    if (modalMake) {
+      modalMake.textContent =
+        vehicle.Marca || '-';
+    }
+
+    if (modalModel) {
+      modalModel.textContent =
+        vehicle.Modelo || '-';
+    }
+
+    if (modalMileage) {
+      modalMileage.textContent =
+        vehicle.Millaje || '-';
+    }
+
+    if (modalVin) {
+      modalVin.textContent =
+        vehicle.VIN || '-';
+    }
+
+    if (modalStock) {
+      modalStock.textContent =
+        vehicle.Stock || '-';
+    }
+
+
+    /* FOTOS */
+
+    currentPhotos =
+      vehicle.photos ?? [];
+
+    currentPhotoIndex = 0;
+
+    updateGallery();
+
+
+    /* MOSTRAR */
+
+    modal.classList.add('open');
+
+    modal.setAttribute(
+      'aria-hidden',
+      'false'
+    );
+
+    document.body.classList.add(
+      'modal-open'
+    );
+
+  }
+
+
+  /* =======================================================
+     CERRAR MODAL
+  ======================================================= */
+
+  function closeModal() {
+
+    if (!modal) {
+      return;
+    }
+
+    modal.classList.remove('open');
+
+    modal.setAttribute(
+      'aria-hidden',
+      'true'
+    );
+
+    document.body.classList.remove(
+      'modal-open'
+    );
+
+  }
+
+
+  /* =======================================================
+     BOTONES VIEW DETAILS
+  ======================================================= */
+
+  document
+    .querySelectorAll('.details-button')
+    .forEach((button) => {
+
+      button.addEventListener(
+        'click',
+        () => {
+
+          const index =
+            Number(
+              button.getAttribute(
+                'data-vehicle-index'
+              )
+            );
+
+          const vehicle =
+            vehicles[index];
+
+          if (!vehicle) {
+            return;
+          }
+
+          openModal(vehicle);
+
+        }
+      );
+
+    });
+
+
+  /* =======================================================
+     BOTÓN X
+  ======================================================= */
+
+  closeButton?.addEventListener(
+    'click',
+    closeModal
+  );
+
+
+  /* =======================================================
+     CLICK FUERA DEL MODAL
+  ======================================================= */
+
+  modal
+    ?.querySelector(
+      '.vehicle-modal-backdrop'
+    )
+    ?.addEventListener(
+      'click',
+      closeModal
+    );
+
+
+  /* =======================================================
+     FOTO ANTERIOR
+  ======================================================= */
+
+  prevButton?.addEventListener(
+    'click',
+    () => {
+
+      if (currentPhotos.length <= 1) {
+        return;
+      }
+
+      currentPhotoIndex =
+        currentPhotoIndex === 0
+          ? currentPhotos.length - 1
+          : currentPhotoIndex - 1;
+
+      updateGallery();
+
+    }
+  );
+
+
+  /* =======================================================
+     FOTO SIGUIENTE
+  ======================================================= */
+
+  nextButton?.addEventListener(
+    'click',
+    () => {
+
+      if (currentPhotos.length <= 1) {
+        return;
+      }
+
+      currentPhotoIndex =
+        currentPhotoIndex ===
+        currentPhotos.length - 1
+          ? 0
+          : currentPhotoIndex + 1;
+
+      updateGallery();
+
+    }
+  );
+
+
+  /* =======================================================
+     TECLADO
+  ======================================================= */
+
+  document.addEventListener(
+    'keydown',
+    (event) => {
+
+      if (!modal?.classList.contains('open')) {
+        return;
+      }
+
+
+      /* ESC */
+
+      if (event.key === 'Escape') {
+        closeModal();
+      }
+
+
+      /* IZQUIERDA */
+
+      if (event.key === 'ArrowLeft') {
+        prevButton?.click();
+      }
+
+
+      /* DERECHA */
+
+      if (event.key === 'ArrowRight') {
+        nextButton?.click();
+      }
+
+    }
+  );
+
+</script>
+
+
+<!-- ========================================================
+     CSS
+========================================================= -->
+
+<style>
+
+  /* =======================================================
+     PÁGINA
+  ======================================================= */
+
+  .inventory-page {
+    min-height: 100vh;
+    background: var(--color-bg);
+    color: var(--color-text);
+  }
+
+
+  /* =======================================================
+     HERO
+  ======================================================= */
+
+  .inventory-hero {
+    padding-block: var(--section-padding);
+
+    background:
+      var(--color-bg-secondary);
+
+    text-align: center;
+
+    border-bottom:
+      1px solid var(--color-border);
+  }
+
+  .inventory-hero .container {
+    max-width: 900px;
+  }
+
+  .eyebrow {
+    margin-bottom: 10px;
+
+    font-size: 0.85rem;
+    font-weight: 700;
+
+    letter-spacing: 0.16em;
+
+    text-transform: uppercase;
+
+    color: var(--color-accent);
+  }
+
+  .inventory-hero h1 {
+    font-size:
+      clamp(2.3rem, 5vw, 4rem);
+
+    line-height: 1.1;
+
+    color: var(--color-text);
+  }
+
+  .intro {
+    max-width: 700px;
+
+    margin:
+      20px auto 0;
+
+    font-size: 1rem;
+
+    line-height: 1.7;
+
+    color:
+      var(--color-text-muted);
+  }
+
+
+  /* =======================================================
+     INVENTARIO
+  ======================================================= */
+
+  .inventory-section {
+    padding-block:
+      var(--section-padding);
+
+    background:
+      var(--color-bg);
+  }
+
+  .inventory-grid {
+    display: grid;
+
+    grid-template-columns:
+      repeat(3, minmax(0, 1fr));
+
+    gap: 28px;
+  }
+
+
+  /* =======================================================
+     CARD
+  ======================================================= */
+
+  .vehicle-card {
+    overflow: hidden;
+
+    background:
+      var(--color-bg-secondary);
+
+    border:
+      1px solid var(--color-border);
+
+    border-radius: 14px;
+
+    transition:
+      transform 0.25s ease,
+      border-color 0.25s ease;
+  }
+
+  .vehicle-card:hover {
+    transform:
+      translateY(-5px);
+
+    border-color:
+      var(--color-accent);
+  }
+
+
+  /* =======================================================
+     FOTO CARD
+  ======================================================= */
+
+  .vehicle-image {
+    width: 100%;
+
+    aspect-ratio: 16 / 10;
+
+    overflow: hidden;
+
+    background: #222;
+  }
+
+  .vehicle-image img {
+    width: 100%;
+    height: 100%;
+
+    object-fit: cover;
+  }
+
+  .image-placeholder {
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: 100%;
+
+    color:
+      var(--color-text-muted);
+  }
+
+
+  /* =======================================================
+     CONTENIDO CARD
+  ======================================================= */
+
+  .vehicle-content {
+    padding: 22px;
+  }
+
+  .vehicle-content h2 {
+    margin-bottom: 16px;
+
+    font-size: 1.35rem;
+    font-weight: 700;
+
+    color:
+      var(--color-text);
+  }
+
+  .vehicle-info {
+    display: flex;
+
+    justify-content:
+      space-between;
+
+    align-items: center;
+
+    gap: 16px;
+
+    margin-bottom: 22px;
+
+    font-size: 0.95rem;
+    font-weight: 600;
+
+    color:
+      var(--color-text-muted);
+  }
+
+  .vehicle-price {
+    color:
+      var(--color-text);
+
+    font-size: 1.1rem;
+  }
+
+
+  /* =======================================================
+     BOTÓN VIEW DETAILS
+  ======================================================= */
+
+  .details-button {
+    width: 100%;
+
+    padding:
+      13px 18px;
+
+    border: none;
+
+    border-radius: 8px;
+
+    background:
+      var(--color-accent);
+
+    color:
+      var(--color-text);
+
+    font-size: 0.95rem;
+    font-weight: 700;
+
+    transition:
+      background 0.2s ease,
+      transform 0.2s ease;
+  }
+
+  .details-button:hover {
+    background:
+      var(--color-accent-dark);
+  }
+
+  .details-button:active {
+    transform:
+      scale(0.98);
+  }
+
+
+  /* =======================================================
+     INVENTARIO VACÍO
+  ======================================================= */
+
+  .empty-inventory {
+    padding:
+      80px 20px;
+
+    text-align: center;
+
+    color:
+      var(--color-text-muted);
+  }
+
+  .empty-inventory h2 {
+    margin-bottom: 10px;
+
+    color:
+      var(--color-text);
+  }
+
+
+  /* =======================================================
+     MODAL
+  ======================================================= */
+
+  .vehicle-modal {
+    position: fixed;
+
+    inset: 0;
+
+    z-index: 9999;
+
+    display: none;
+
+    align-items: center;
+    justify-content: center;
+
+    padding: 24px;
+  }
+
+  .vehicle-modal.open {
+    display: flex;
+  }
+
+
+  /* =======================================================
+     FONDO DEL MODAL
+  ======================================================= */
+
+  .vehicle-modal-backdrop {
+    position: absolute;
+
+    inset: 0;
+
+    background:
+      rgba(0, 0, 0, 0.82);
+
+    backdrop-filter:
+      blur(5px);
+  }
+
+
+  /* =======================================================
+     CAJA DEL MODAL
+  ======================================================= */
+
+  .vehicle-modal-content {
+    position: relative;
+
+    z-index: 1;
+
+    width:
+      min(1100px, 100%);
+
+    max-height: 90vh;
+
+    overflow-y: auto;
+
+    background:
+      var(--color-bg-secondary);
+
+    border:
+      1px solid var(--color-border);
+
+    border-radius: 16px;
+
+    padding: 28px;
+  }
+
+
+  /* =======================================================
+     BOTÓN CERRAR
+  ======================================================= */
+
+  .vehicle-modal-close {
+    position: absolute;
+
+    top: 14px;
+    right: 18px;
+
+    z-index: 20;
+
+    width: 42px;
+    height: 42px;
+
+    border: none;
+
+    background: transparent;
+
+    color:
+      var(--color-text);
+
+    font-size: 2rem;
+
+    line-height: 1;
+  }
+
+  .vehicle-modal-close:hover {
+    color:
+      var(--color-accent);
+  }
+
+
+  /* =======================================================
+     GRID MODAL
+  ======================================================= */
+
+  .vehicle-modal-grid {
+    display: grid;
+
+    grid-template-columns:
+      minmax(0, 1.4fr)
+      minmax(300px, 0.8fr);
+
+    gap: 36px;
+  }
+
+
+  /* =======================================================
+     GALERÍA
+  ======================================================= */
+
+  .vehicle-gallery-main {
+    position: relative;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    aspect-ratio: 16 / 10;
+
+    overflow: hidden;
+
+    background:
+      var(--color-bg);
+
+    border-radius: 12px;
+  }
+
+  .vehicle-gallery-main img {
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
+  }
+
+  .modal-no-image {
+    display: none;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 100%;
+    height: 100%;
+
+    color:
+      var(--color-text-muted);
+  }
+
+
+  /* =======================================================
+     FLECHAS
+  ======================================================= */
+
+  .gallery-arrow {
+    position: absolute;
+
+    top: 50%;
+
+    transform:
+      translateY(-50%);
+
+    z-index: 5;
+
+    display: flex;
+
+    align-items: center;
+    justify-content: center;
+
+    width: 44px;
+    height: 44px;
+
+    padding: 0;
+
+    border: none;
+
+    border-radius: 50%;
+
+    background:
+      rgba(0, 0, 0, 0.65);
+
+    color: #fff;
+
+    font-size: 2rem;
+
+    line-height: 1;
+
+    transition:
+      background 0.2s ease;
+  }
+
+  .gallery-arrow-left {
+    left: 14px;
+  }
+
+  .gallery-arrow-right {
+    right: 14px;
+  }
+
+  .gallery-arrow:hover {
+    background:
+      var(--color-accent);
+  }
+
+  .gallery-arrow.hidden {
+    display: none;
+  }
+
+
+  /* =======================================================
+     DOTS
+  ======================================================= */
+
+  .vehicle-gallery-dots {
+    display: flex;
+
+    justify-content: center;
+
+    gap: 8px;
+
+    margin-top: 14px;
+  }
+
+  :global(.gallery-dot) {
+    width: 9px;
+    height: 9px;
+
+    padding: 0;
+
+    border: none;
+
+    border-radius: 50%;
+
+    background:
+      var(--color-border);
+
+    cursor: pointer;
+  }
+
+  :global(.gallery-dot.active) {
+    background:
+      var(--color-accent);
+  }
+
+
+  /* =======================================================
+     INFORMACIÓN MODAL
+  ======================================================= */
+
+  .vehicle-modal-details {
+    padding-top: 20px;
+  }
+
+  .vehicle-modal-details h2 {
+    margin-bottom: 12px;
+
+    padding-right: 40px;
+
+    font-size:
+      clamp(1.8rem, 4vw, 2.6rem);
+
+    line-height: 1.15;
+
+    color:
+      var(--color-text);
+  }
+
+  .vehicle-modal-price {
+    margin-bottom: 28px;
+
+    color:
+      var(--color-text);
+
+    font-size: 1.8rem;
+    font-weight: 700;
+  }
+
+  .vehicle-detail-list {
+    border-top:
+      1px solid var(--color-border);
+  }
+
+  .vehicle-detail-row {
+    display: flex;
+
+    justify-content:
+      space-between;
+
+    gap: 20px;
+
+    padding:
+      15px 0;
+
+    border-bottom:
+      1px solid var(--color-border);
+  }
+
+  .vehicle-detail-row span {
+    color:
+      var(--color-text-muted);
+  }
+
+  .vehicle-detail-row strong {
+    text-align: right;
+
+    color:
+      var(--color-text);
+
+    overflow-wrap: anywhere;
+  }
+
+
+  /* =======================================================
+     BLOQUEAR SCROLL AL ABRIR MODAL
+  ======================================================= */
+
+  :global(body.modal-open) {
+    overflow: hidden;
+  }
+
+
+  /* =======================================================
+     TABLET
+  ======================================================= */
+
+  @media (max-width: 900px) {
+
+    .inventory-grid {
+      grid-template-columns:
+        repeat(2, minmax(0, 1fr));
+    }
+
+  }
+
+
+  /* =======================================================
+     MODAL TABLET
+  ======================================================= */
+
+  @media (max-width: 850px) {
+
+    .vehicle-modal {
+      padding: 14px;
+    }
+
+    .vehicle-modal-content {
+      padding: 20px;
+
+      max-height: 94vh;
+    }
+
+    .vehicle-modal-grid {
+      grid-template-columns: 1fr;
+
+      gap: 12px;
+    }
+
+    .vehicle-modal-details {
+      padding-top: 10px;
+    }
+
+  }
+
+
+  /* =======================================================
+     MÓVIL
+  ======================================================= */
+
+  @media (max-width: 600px) {
+
+    .inventory-hero {
+      padding-block: 48px;
+    }
+
+    .inventory-section {
+      padding-block: 48px;
+    }
+
+    .inventory-grid {
+      grid-template-columns: 1fr;
+
+      gap: 20px;
+    }
+
+    .vehicle-info {
+      flex-direction: column;
+
+      align-items: flex-start;
+
+      gap: 6px;
+    }
+
+  }
+
+
+  /* =======================================================
+     MODAL MÓVIL
+  ======================================================= */
+
+  @media (max-width: 500px) {
+
+    .vehicle-modal-content {
+      padding: 16px;
+
+      padding-top: 52px;
+    }
+
+    .vehicle-gallery-main {
+      aspect-ratio: 4 / 3;
+    }
+
+    .gallery-arrow {
+      width: 38px;
+      height: 38px;
+
+      font-size: 1.7rem;
+    }
+
+    .vehicle-modal-details h2 {
+      padding-right: 0;
+    }
+
+    .vehicle-detail-row {
+      flex-direction: column;
+
+      gap: 4px;
+    }
+
+    .vehicle-detail-row strong {
+      text-align: left;
+    }
+
+  }
+
+</style>

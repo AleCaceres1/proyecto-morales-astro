@@ -10,6 +10,12 @@ const navItems = [
   { label: t('nav.disclaimer'), href: `/${lang}/#disclaimer` },
 ];
 
+const currentPath = Astro.url.pathname;
+
+const pathWithoutLang = currentPath.replace(/^\/(en|es)/, '') || '/';
+const esPath = `/es${pathWithoutLang}`;
+const enPath = `/en${pathWithoutLang}`;
+
 const oppositeLang = lang === 'en' ? 'es' : 'en';
 ---
 
@@ -30,9 +36,9 @@ const oppositeLang = lang === 'en' ? 'es' : 'en';
     </nav>
 
     <div class="desktop-language">
-      <a class={`language ${lang === 'en' ? 'active' : ''}`} href="/en">EN</a>
+      <a class={`language ${lang === 'en' ? 'active' : ''}`} href={enPath}>EN</a>
       <span>|</span>
-      <a class={`language ${lang === 'es' ? 'active' : ''}`} href="/es">ES</a>
+      <a class={`language ${lang === 'es' ? 'active' : ''}`} href={esPath}>ES</a>
     </div>
 
     <button class="menu-toggle" type="button" aria-label="Open menu">
