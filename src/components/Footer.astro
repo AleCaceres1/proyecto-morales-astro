@@ -7,14 +7,19 @@ const currentYear = new Date().getFullYear();
   <div class="container footer-content">
 
     <p>
-        Morales Auto Brokers © {currentYear}.
+        Morales Auto Brokers © {currentYear}.<br>
         {lang === 'es'
           ? ' Todos los derechos reservados.'
-          : ' All Rights Reserved.'}
-        
+          : ' All Rights Reserved.'}  
       </p>
    <p>
-      6 Glendale st Ste A 2nd Fl Manyard ma 01754
+      6 Glendale st Ste A 2nd Fl Manyard ma 01754<br>
+      {lang === 'es'
+          ? ' Telefono: (978) 206-1812.'
+          : ' Phone: (978) 206-1812.'}<br>
+      {lang === 'es'
+          ? ' Email de contacto: moralesautobrokers2026@gmail.com'
+          : ' Contact Email: moralesautobrokers2026@gmail.com'}
     </p>
    
       <img
