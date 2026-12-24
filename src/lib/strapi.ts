@@ -1,3 +1,4 @@
+import { mediaUrl, safeLink } from './urls';
 const STRAPI_URL = import.meta.env.PUBLIC_STRAPI_URL;
 
 export async function getHomeSlides(lang: string) {
@@ -6,10 +7,7 @@ export async function getHomeSlides(lang: string) {
   const response = await fetch(url);
 
   if (!response.ok) {
-    console.error('Strapi URL:', url);
-    console.error('Status:', response.status);
-    console.error('Response:', await response.text());
-    throw new Error('Error fetching home slides');
+    throw new Error('Error fetching home slides: ' + response.status);
   }
 
   const json = await response.json();
@@ -22,9 +20,9 @@ export async function getHomeSlides(lang: string) {
       title: item.title,
       subtitle: item.subtitle,
       buttonText: item.buttonText,
-      buttonLink: item.buttonLink,
-      image: desktopImage ? `${STRAPI_URL}${desktopImage}` : '',
-      mobileImage: mobileImage ? `${STRAPI_URL}${mobileImage}` : '',
+      buttonLink: safeLink(item.buttonLink) || '#',
+      image: mediaUrl(desktopImage, STRAPI_URL),
+      mobileImage: mediaUrl(mobileImage, STRAPI_URL),
     };
   });
 }

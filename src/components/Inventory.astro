@@ -1,4 +1,6 @@
 ---
+import { mediaUrl } from '../lib/urls';
+
 interface Props {
   lang: 'en' | 'es';
 }
@@ -92,17 +94,11 @@ const inventoryForClient = inventory.map((vehicle: any) => ({
   Stock: vehicle.Stock ?? '',
 
   photos: (vehicle.photos ?? [])
-    .map((photo: any) => {
-      if (!photo?.url) return '';
-
-      return photo.url.startsWith('http')
-        ? photo.url
-        : `${STRAPI_URL}${photo.url}`;
-    })
+    .map((photo: any) => mediaUrl(photo?.url, STRAPI_URL))
     .filter(Boolean)
 }));
 
-const inventoryJson = JSON.stringify(inventoryForClient);
+const inventoryJson = JSON.stringify(inventoryForClient).replace(/</g, '\\u003c');
 ---
 
 <main class="inventory-page">
@@ -148,19 +144,7 @@ const inventoryJson = JSON.stringify(inventoryForClient);
             {
               inventory.map((vehicle: any, index: number) => {
 
-                const photos = vehicle.photos ?? [];
-
-                const mainPhoto =
-                  photos.length > 0
-                    ? photos[0]
-                    : null;
-
-                const imageUrl =
-                  mainPhoto?.url
-                    ? mainPhoto.url.startsWith('http')
-                      ? mainPhoto.url
-                      : `${STRAPI_URL}${mainPhoto.url}`
-                    : null;
+                const imageUrl = inventoryForClient[index].photos[0] ?? null;
 
                 return (
 
